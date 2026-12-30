@@ -58,6 +58,14 @@ tr.b td{background:color-mix(in srgb,#e2574c 35%,transparent);font-weight:700}
 .side input{width:3.2rem;text-align:center}
 small,.mute{color:var(--mute)}
 .champ{text-align:center;background:var(--hit);color:var(--hitink);border-radius:8px;padding:1rem;font-size:1.5rem;font-weight:700}
+.box{border:1px solid var(--line);border-radius:8px;padding:.75rem 1rem 1rem;margin:.75rem 0;max-width:36rem}
+.box h3{color:var(--main)}.box .check{margin:.35rem 0}.box p{margin:.6rem 0 0}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:.5rem}
+.f label{margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:.25rem}
+.fmt{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:.5rem;align-items:center}
+.fmt.two{grid-template-columns:8rem minmax(0,1fr) minmax(0,1fr)}
+.box select{width:100%}
+@media(max-width:420px){.fmt{grid-template-columns:6.8rem minmax(0,1fr);font-size:.9rem}.fmt.two{grid-template-columns:6.8rem minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:500px){main{padding:.6rem}.fx{grid-template-columns:1.4rem 2.2rem 1fr 2.8rem 2.8rem 1fr;gap:.25rem;font-size:.9rem}.fx span{padding:.1rem .2rem}}
 </style>
 </head>
@@ -212,14 +220,21 @@ function game(g){
 function render(){
  const t=S.t,opt=(v,c,l)=>`<option value="${v}" ${v==c?'selected':''}>${l}</option>`;
  let h=`<section class="card"><label for="names">Anmeldungen (ein Name pro Zeile)</label><textarea id="names">${esc(S.names)}</textarea>
- <label><input type="checkbox" id="groups" ${S.groups?'checked':''}> Mit Gruppenphase</label>
- ${S.groups?`<div class="row"><label>Höchstens pro Gruppe <select id="size">${[3,4,5,6,8].map(v=>opt(v,S.size,v)).join('')}</select></label><label>Weiter je Gruppe <select id="adv">${[1,2,3,4].map(v=>opt(v,S.adv,v)).join('')}</select></label></div>`:''}
- <div class="row"><label>Modus <select id="mode">${opt('legs',S.mode,'Leg-Modus')}${opt('sets',S.mode,'Satz-Modus')}</select></label><label>Zählweise <select id="cnt">${opt('bo',S.cnt,'Best of')}${opt('ft',S.cnt,'First to')}</select></label></div>
- ${[['g','Gruppenspiele'],['k','K.-o.-Runden'],['f','Finale']].filter(([p])=>p!=='g'||S.groups).map(([p,l])=>{
-  const vals=S.cnt==='ft'?[1,2,3,4,5,6,7,8,9,10]:[1,3,5,7,9,11,13,15,17,19],sel=(key,u)=>`<label>${u} <select id="${p+key}">${vals.map(v=>opt(v,S[p+key],(S.cnt==='ft'?'First to ':'Best of ')+v)).join('')}</select></label>`;
-  return `<div class="row"><strong>${l}:</strong>${S.mode==='sets'?sel('s','Sätze')+sel('l','Legs je Satz'):sel('l','Legs')}</div>`}).join('')}
- <p class="mute">${S.mode==='sets'?'Du trägst die gewonnenen Sätze ein.':'Du trägst die gewonnenen Legs ein.'}</p>
- <label><input type="checkbox" id="third" ${S.third?'checked':''}> Spiel um Platz 3</label>
+ <div class="box"><h3>1. Ablauf</h3>
+  <label class="check"><input type="checkbox" id="groups" ${S.groups?'checked':''}> Mit Gruppenphase</label>
+  <label class="check"><input type="checkbox" id="third" ${S.third?'checked':''}> Spiel um Platz 3</label>
+  ${S.groups?`<div class="f"><label>Höchstens pro Gruppe<select id="size">${[3,4,5,6,8].map(v=>opt(v,S.size,v)).join('')}</select></label><label>Weiter je Gruppe<select id="adv">${[1,2,3,4].map(v=>opt(v,S.adv,v)).join('')}</select></label></div>`:''}
+ </div>
+ <div class="box"><h3>2. Spielmodus</h3>
+  <div class="f"><label>Modus<select id="mode">${opt('legs',S.mode,'Leg-Modus')}${opt('sets',S.mode,'Satz-Modus')}</select></label><label>Zählweise<select id="cnt">${opt('bo',S.cnt,'Best of')}${opt('ft',S.cnt,'First to')}</select></label></div>
+ </div>
+ <div class="box"><h3>3. Spiellänge</h3>
+  ${(()=>{
+   const sets=S.mode==='sets',vals=S.cnt==='ft'?[1,2,3,4,5,6,7,8,9,10]:[1,3,5,7,9,11,13,15,17,19];
+   const sel=(p,key,l)=>`<select id="${p+key}" aria-label="${l}">${vals.map(v=>opt(v,S[p+key],(S.cnt==='ft'?'First to ':'Best of ')+v)).join('')}</select>`;
+   return `<div class="fmt ${sets?'two':''}"><small></small>${sets?'<small>Sätze</small><small>Legs je Satz</small>':'<small>Legs</small>'}${[['g','Gruppenspiele'],['k','K.-o.-Runden'],['f','Finale']].filter(([p])=>p!=='g'||S.groups).map(([p,l])=>`<strong>${l}</strong>${sets?sel(p,'s',l+' Sätze'):''}${sel(p,'l',l+' Legs')}`).join('')}</div>`})()}
+  <p class="mute">${S.mode==='sets'?'Du trägst die gewonnenen Sätze ein.':'Du trägst die gewonnenen Legs ein.'}</p>
+ </div>
  <p id="plan"><strong>${plan()}</strong></p>
  <div class="row"><button data-do="create">${armed==='create'?'Wirklich neu auslosen? Ergebnisse gehen verloren':t?'Neu auslosen':'Turnier erstellen'}</button>
  ${t?'':'<button class="alt" data-do="demo">Beispiel mit 18 Teams</button>'}<button class="alt" data-do="reset">${armed==='reset'?'Wirklich alles löschen? Nochmal tippen':'Neues Turnier'}</button></div></section>`;
