@@ -1,3 +1,7 @@
+APP ÖFFNEN:
+https://teimen24.github.io/dartturnier/
+
+
 Was ist neu?
 - Einstellungen in drei Blöcke gegliedert: Ablauf, Spielmodus, Spiellänge
 - Spiellängen für Gruppenspiele, K.-o.-Runden und Finale sauber ausgerichtet
