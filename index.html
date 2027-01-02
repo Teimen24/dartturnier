@@ -66,6 +66,7 @@ small,.mute{color:var(--mute)}
 .fmt.two{grid-template-columns:8rem minmax(0,1fr) minmax(0,1fr)}
 .box select{width:100%}
 @media(max-width:420px){.fmt{grid-template-columns:6.8rem minmax(0,1fr);font-size:.9rem}.fmt.two{grid-template-columns:6.8rem minmax(0,1fr) minmax(0,1fr)}}
+.pick{display:grid;grid-template-columns:1fr 9rem;gap:.5rem;align-items:center;margin:.3rem 0}.pick span{overflow-wrap:anywhere}
 @media(max-width:500px){main{padding:.6rem}.fx{grid-template-columns:1.4rem 2.2rem 1fr 2.8rem 2.8rem 1fr;gap:.25rem;font-size:.9rem}.fx span{padding:.1rem .2rem}}
 </style>
 </head>
@@ -93,9 +94,32 @@ const groupCount=n=>{let g=Math.ceil(n/S.size);while(g>1&&Math.floor(n/g)<2)g--;
 const nextPow=n=>2**Math.ceil(Math.log2(Math.max(2,n)));
 const roundName=n=>({2:'Finale',4:'Halbfinale',8:'Viertelfinale',16:'Achtelfinale',32:'Sechzehntelfinale'}[n]||'Runde der letzten '+n);
 
+const L=i=>String.fromCharCode(65+i);
+const ng=()=>S.ng||Math.max(1,Math.min(8,groupCount(list().length)));
+const choice=name=>{const v=(S.pick||{})[name];return v>=0&&v<ng()?v:-1};
+// Selbst gewählte Plätze zuerst, alle mit "Zufall" füllen die kleinsten Gruppen
+function manualGroups(){
+ const g=Array.from({length:ng()},()=>[]),rest=[];
+ list().forEach((n,i)=>choice(n)<0?rest.push(i):g[choice(n)].push(i));
+ shuffle(rest).forEach(i=>g.reduce((a,b)=>b.length<a.length?b:a).push(i));
+ return g.map(shuffle);
+}
+function picker(){
+ const names=list(),count=Array(ng()).fill(0);
+ names.forEach(n=>{if(choice(n)>=0)count[choice(n)]++});
+ const opts=v=>`<option value="">Zufall</option>`+count.map((_,k)=>`<option value="${k}" ${k===v?'selected':''}>Gruppe ${L(k)}</option>`).join('');
+ return `<p class="mute">Gewählt: ${count.map((c,k)=>L(k)+': '+c).join(', ')}, Zufall: ${names.length-count.reduce((a,b)=>a+b,0)}</p>`+names.map((n,i)=>`<label class="pick"><span>${esc(n)}</span><select id="pk_${i}" data-pick="${esc(n)}">${opts(choice(n))}</select></label>`).join('');
+}
 function plan(){
  const n=list().length;
  if(n<2)return 'Trage mindestens 2 Teilnehmer ein.';
+ if(S.groups&&S.manual){
+  const sizes=Array(ng()).fill(0);let free=0;
+  list().forEach(x=>choice(x)<0?free++:sizes[choice(x)]++);
+  for(;free;free--)sizes[sizes.indexOf(Math.min(...sizes))]++;
+  if(sizes.some(x=>x<2))return 'Jede Gruppe braucht mindestens 2 Teilnehmer.';
+  return `${n} Teilnehmer, Gruppen: ${sizes.map((x,k)=>L(k)+' mit '+x).join(', ')}, danach: ${roundName(nextPow(ng()*Math.min(S.adv,...sizes)))}`;
+ }
  if(!S.groups)return `${n} Teilnehmer, Start mit: ${roundName(nextPow(n))}`;
  const g=groupCount(n),min=Math.floor(n/g),max=Math.ceil(n/g),q=g*Math.min(S.adv,min);
  return `${n} Teilnehmer, ${g} ${g>1?'Gruppen':'Gruppe'} mit ${min===max?min:min+' bis '+max}, danach: ${roundName(nextPow(q))}`;
@@ -105,10 +129,16 @@ function create(){
  if(p.length<2)return;
  const t={p:[...p],g:[],m:[],ko:{},withGroups:S.groups,third:S.third};
  if(S.groups){
-  const g=groupCount(p.length);
-  t.g=Array.from({length:g},()=>[]);
-  p.forEach((_,i)=>t.g[i%g].push(i));
-  t.adv=Math.min(S.adv,Math.floor(p.length/g));
+  if(S.manual){
+   t.p=list();
+   t.g=manualGroups();
+   if(t.g.some(x=>x.length<2))return;
+  }else{
+   const g=groupCount(p.length);
+   t.g=Array.from({length:g},()=>[]);
+   p.forEach((_,i)=>t.g[i%g].push(i));
+  }
+  t.adv=Math.min(S.adv,...t.g.map(x=>x.length));
   t.g.forEach((ids,k)=>ids.forEach((a,i)=>ids.slice(i+1).forEach(b=>t.m.push({k,a,b,x:'',y:''}))));
  }
  S.t=t;
@@ -223,7 +253,8 @@ function render(){
  <div class="box"><h3>1. Ablauf</h3>
   <label class="check"><input type="checkbox" id="groups" ${S.groups?'checked':''}> Mit Gruppenphase</label>
   <label class="check"><input type="checkbox" id="third" ${S.third?'checked':''}> Spiel um Platz 3</label>
-  ${S.groups?`<div class="f"><label>Höchstens pro Gruppe<select id="size">${[3,4,5,6,8].map(v=>opt(v,S.size,v)).join('')}</select></label><label>Weiter je Gruppe<select id="adv">${[1,2,3,4].map(v=>opt(v,S.adv,v)).join('')}</select></label></div>`:''}
+  ${S.groups?`<div class="f"><label>${S.manual?'Anzahl Gruppen':'Höchstens pro Gruppe'}<select id="${S.manual?'ng':'size'}">${(S.manual?[1,2,3,4,5,6,7,8]:[3,4,5,6,8]).map(v=>opt(v,S.manual?ng():S.size,v)).join('')}</select></label><label>Weiter je Gruppe<select id="adv">${[1,2,3,4].map(v=>opt(v,S.adv,v)).join('')}</select></label></div>`:''}
+  ${S.groups?`<label class="check"><input type="checkbox" id="manual" ${S.manual?'checked':''}> Gruppen selbst festlegen</label>${S.manual?`<div id="picks">${picker()}</div>`:''}`:''}
  </div>
  <div class="box"><h3>2. Spielmodus</h3>
   <div class="f"><label>Modus<select id="mode">${opt('legs',S.mode,'Leg-Modus')}${opt('sets',S.mode,'Satz-Modus')}</select></label><label>Zählweise<select id="cnt">${opt('bo',S.cnt,'Best of')}${opt('ft',S.cnt,'First to')}</select></label></div>
@@ -267,12 +298,13 @@ function render(){
 }
 const app=document.getElementById('app');
 app.addEventListener('input',e=>{
- if(e.target.id==='names'){S.names=e.target.value;document.querySelector('#plan strong').textContent=plan();save()}
+ if(e.target.id==='names'){S.names=e.target.value;document.querySelector('#plan strong').textContent=plan();const box=document.getElementById('picks');if(box)box.innerHTML=picker();save()}
 });
 app.addEventListener('change',e=>{
  const el=e.target,id=el.id;
  if(id==='names')return;
- if(el.type==='checkbox')S[id]=el.checked;
+ if(el.dataset.pick!==undefined){(S.pick||(S.pick={}))[el.dataset.pick]=el.value===''?-1:+el.value}
+ else if(el.type==='checkbox')S[id]=el.checked;
  else if(id==='mode')S.mode=el.value;
  else if(id==='cnt'){
   // gleiche Siegmarke behalten: Best of 5 entspricht First to 3
@@ -299,7 +331,7 @@ app.addEventListener('click',e=>{
  if(!d)return;
  if(d==='reset'){
   if(armed!=='reset'){armed='reset';render();return}
-  S.names='';S.t=null;armed='';
+  S.names='';S.t=null;S.pick={};S.ng=0;armed='';
  }
  else if(d==='demo'){S.names=Array.from({length:18},(_,i)=>'Team '+(i+1)).join('\n')}
  else{
